@@ -490,6 +490,17 @@ pub fn save_position(
     Ok(())
 }
 
+/// The cover of the title played most recently, if it has one.
+pub fn last_watched_poster(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    conn.query_row(
+        "SELECT i.poster FROM playback p JOIN items i ON i.id = p.item_id
+         WHERE i.poster IS NOT NULL ORDER BY p.updated_at DESC LIMIT 1",
+        [],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
 pub fn set_watched(conn: &Connection, item_id: i64, file_index: i64, watched: bool) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO playback (item_id, file_index, watched, watched_at) VALUES (?1, ?2, ?3, CASE WHEN ?3 THEN unixepoch() END)
