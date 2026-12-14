@@ -22,7 +22,31 @@ CX, CY, R = 530, 512, 336          # disc
 HUB_OPEN = 118
 WIN = (767, 512, 72, 108)          # seed window ellipse on shutter (cx, cy, rx, ry) ~ mark opening 65.89:98.52
 SH = (652, 286, 236, 452)          # shutter x, y, w, h
-LB = (150, 150, 250, 724)          # label x, y, w, h
+LB = (176, 180, 224, 664)          # label x, y, w, h (inside the squircle rim)
+
+# Apple's macOS icon shape: an 824 px body with continuous (squircle) corners of radius 185.4.
+BODY_R = 185.4
+
+def squircle(x, y, w, h, r):
+    """Rounded rect with Apple's continuous corners, as an SVG path."""
+    k = [1.52866483, 1.08849323, 0.86840689, 0.63149399, 0.07491100, 0.37282392, 0.16905899]
+    a, b, c, d, e, f, g = (r * n for n in k)
+    R, B = x + w, y + h
+    return (f"M{x+a:.2f} {y} H{R-a:.2f} "
+            f"C{R-b:.2f} {y} {R-c:.2f} {y} {R-d:.2f} {y+e:.2f} "
+            f"C{R-f:.2f} {y+g:.2f} {R-g:.2f} {y+f:.2f} {R-e:.2f} {y+d:.2f} "
+            f"C{R} {y+c:.2f} {R} {y+b:.2f} {R} {y+a:.2f} V{B-a:.2f} "
+            f"C{R} {B-b:.2f} {R} {B-c:.2f} {R-e:.2f} {B-d:.2f} "
+            f"C{R-g:.2f} {B-f:.2f} {R-f:.2f} {B-g:.2f} {R-d:.2f} {B-e:.2f} "
+            f"C{R-c:.2f} {B} {R-b:.2f} {B} {R-a:.2f} {B} H{x+a:.2f} "
+            f"C{x+b:.2f} {B} {x+c:.2f} {B} {x+d:.2f} {B-e:.2f} "
+            f"C{x+f:.2f} {B-g:.2f} {x+g:.2f} {B-f:.2f} {x+e:.2f} {B-d:.2f} "
+            f"C{x} {B-c:.2f} {x} {B-b:.2f} {x} {B-a:.2f} V{y+a:.2f} "
+            f"C{x} {y+b:.2f} {x} {y+c:.2f} {x+e:.2f} {y+d:.2f} "
+            f"C{x+g:.2f} {y+f:.2f} {x+f:.2f} {y+g:.2f} {x+d:.2f} {y+e:.2f} "
+            f"C{x+c:.2f} {y} {x+b:.2f} {y} {x+a:.2f} {y} Z")
+
+BODY = squircle(100, 100, 824, 824, BODY_R)
 
 def hsl(h, s, l):
     import colorsys
@@ -162,12 +186,12 @@ def svg(key, v, cover=False):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 <title>cardamoi mini-disc app icon ({v['label'].lower()})</title>
 <defs>
-  <clipPath id="bodyClip"><rect x="100" y="100" width="824" height="824" rx="34"/></clipPath>
+  <clipPath id="bodyClip"><path d="{BODY}"/></clipPath>
   <clipPath id="discClip"><circle cx="{CX}" cy="{CY}" r="{R}"/></clipPath>
   <clipPath id="labelClip"><rect x="{lx}" y="{ly}" width="{lw}" height="{lh}"/></clipPath>
   <clipPath id="shutterClip"><path d="M{x} {y} H{x+w} V{y+h} H{x} Z M{cx-rx} {cy} A{rx} {ry} 0 1 0 {cx+rx} {cy} A{rx} {ry} 0 1 0 {cx-rx} {cy}Z" clip-rule="evenodd"/></clipPath>
   <mask id="frontMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-    <rect x="100" y="100" width="824" height="824" rx="34" fill="#fff"/>
+    <path d="{BODY}" fill="#fff"/>
     <circle cx="{CX}" cy="{CY}" r="{HUB_OPEN}" fill="#000"/>
     <ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#000"/>
   </mask>
@@ -306,7 +330,7 @@ def svg(key, v, cover=False):
 </defs>
 
 <!-- shadow on the desk -->
-<rect x="100" y="100" width="824" height="824" rx="34" fill="#000" filter="url(#drop)"/>
+<path d="{BODY}" fill="#000" filter="url(#drop)"/>
 
 <g clip-path="url(#bodyClip)">
   <!-- back half of the shell -->
@@ -315,7 +339,7 @@ def svg(key, v, cover=False):
   <!-- molded ribs on the inside of the back half -->
   <g stroke="#000" stroke-opacity="0.12" stroke-width="3" fill="none">
     <circle cx="{CX}" cy="{CY}" r="{R+14}"/>
-    <path d="M128 300 V724 M896 160 V260 M896 760 V864"/>
+    <path d="M128 320 V704 M896 380 V620"/>
   </g>
   {disc("discG", cover)}
   {hub()}
@@ -332,32 +356,25 @@ def svg(key, v, cover=False):
   <circle cx="{CX}" cy="{CY}" r="{HUB_OPEN+13}" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="2"/>
 
   <!-- inner molded rim of the shell -->
-  <rect x="124" y="124" width="776" height="776" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2.5"/>
-  <rect x="126.5" y="126.5" width="771" height="771" rx="14" fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="1.5"/>
+  <path d="{squircle(124, 124, 776, 776, BODY_R - 24)}" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2.5"/>
+  <path d="{squircle(126.5, 126.5, 771, 771, BODY_R - 26.5)}" fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="1.5"/>
 
-  <!-- embossed molding on the plastic -->
-  <g fill="#000" opacity="0.22">
-    {''.join(f'<rect x="{150+i*14}" y="890" width="6" height="14" rx="3"/>' for i in range(12))}
-  </g>
-  <g fill="#fff" opacity="0.4">
-    {''.join(f'<rect x="{151+i*14}" y="891.5" width="6" height="14" rx="3"/>' for i in range(12))}
-  </g>
 
   <!-- write-protect slider -->
-  <rect x="896" y="772" width="26" height="62" rx="4" fill="#000" opacity="0.35"/>
-  <rect x="900" y="776" width="20" height="30" rx="3" fill="url(#metalBase)"/>
-  <rect x="900" y="776" width="20" height="30" rx="3" fill="none" stroke="#fff" stroke-opacity="0.7"/>
+  <rect x="896" y="652" width="26" height="62" rx="4" fill="#000" opacity="0.35"/>
+  <rect x="900" y="656" width="20" height="30" rx="3" fill="url(#metalBase)"/>
+  <rect x="900" y="656" width="20" height="30" rx="3" fill="none" stroke="#fff" stroke-opacity="0.7"/>
   <!-- side notch -->
-  <rect x="908" y="180" width="16" height="40" rx="3" fill="#000" opacity="0.25"/>
+  <rect x="908" y="320" width="16" height="40" rx="3" fill="#000" opacity="0.25"/>
 
   {label(v)}
   {shutter()}
 
   <!-- surface gloss and frosted bevel -->
   <path d="M100 100 H760 Q520 300 100 620 Z" fill="url(#gloss)"/>
-  <rect x="100" y="100" width="824" height="824" rx="34" fill="#000" filter="url(#shellSpec)" opacity="0.9"/>
+  <path d="{BODY}" fill="#000" filter="url(#shellSpec)" opacity="0.9"/>
 </g>
-<rect x="101.5" y="101.5" width="821" height="821" rx="33" fill="none" stroke="url(#rimGrad)" stroke-width="3"/>
+<path d="{squircle(101.5, 101.5, 821, 821, BODY_R - 1.5)}" fill="none" stroke="url(#rimGrad)" stroke-width="3"/>
 </svg>'''
 
 if __name__ == "__main__":
