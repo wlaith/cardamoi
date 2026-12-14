@@ -12,7 +12,8 @@ case "$TARGET" in
   osx-arm64|osx-x64)
     if [ "$(uname)" != Darwin ]; then echo "libmpv for $TARGET has to be fetched on a Mac" >&2; exit 1; fi
     # The build runs on the target's own architecture, so Homebrew's mpv is the right one.
-    brew list mpv >/dev/null 2>&1 || brew install mpv
+    # Skip upgrading installed dependencies: it is slow and races on Homebrew's lock dir.
+    brew list mpv >/dev/null 2>&1 || HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install mpv
     SRC="$(brew --prefix mpv)/lib/libmpv.2.dylib"
     python3 - "$SRC" "$DEST" <<'PY'
 """Copies a dylib and the libraries it needs into one folder, pointing each at its neighbours
