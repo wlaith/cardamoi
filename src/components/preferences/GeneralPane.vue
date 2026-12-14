@@ -14,6 +14,10 @@ import {
   openRelease,
   readyUpdate,
 } from "../../updates";
+import inkDisc from "../../../brand/assets/app-icon/disc/cardamoi-md-ink.svg?url";
+import paperDisc from "../../../brand/assets/app-icon/disc/cardamoi-md-paper.svg?url";
+import redDisc from "../../../brand/assets/app-icon/disc/cardamoi-md-red.svg?url";
+import ultramarineDisc from "../../../brand/assets/app-icon/disc/cardamoi-md-ultramarine.svg?url";
 import ErrorNote from "../ui/ErrorNote.vue";
 import Icon from "../ui/Icon.vue";
 import SectionHeader from "../ui/SectionHeader.vue";
@@ -30,6 +34,36 @@ function onThemeKey(event: KeyboardEvent) {
   event.preventDefault();
   const at = themes.findIndex((t) => t.id === theme.value);
   theme.value = themes[(at + step + themes.length) % themes.length].id;
+  (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+}
+
+const discs = [
+  { id: "ink", label: "Smoked Ink", src: inkDisc },
+  { id: "red", label: "Pod Red", src: redDisc },
+  { id: "paper", label: "Frosted Paper", src: paperDisc },
+  { id: "ultramarine", label: "Ultramarine", src: ultramarineDisc },
+];
+const disc = ref<string | null>(null);
+const discError = ref<unknown>(null);
+
+async function chooseDisc(id: string) {
+  const before = disc.value;
+  disc.value = id;
+  try {
+    await api.setDiscStyle(id);
+    discError.value = null;
+  } catch (e) {
+    disc.value = before;
+    discError.value = e;
+  }
+}
+
+function onDiscKey(event: KeyboardEvent) {
+  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const at = discs.findIndex((d) => d.id === disc.value);
+  chooseDisc(discs[(at + step + discs.length) % discs.length].id);
   (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
@@ -121,6 +155,7 @@ onUnmounted(() => window.removeEventListener("focus", checkMagnet));
 onMounted(async () => {
   window.addEventListener("focus", checkMagnet);
   checkMagnet();
+  api.discStyle().then((id) => (disc.value = id), (e) => (discError.value = e));
   api.trashRule().then((r) => (rule.value = r), (e) => (ruleError.value = e));
   api.seeding().then((on) => (seed.value = on), (e) => (seedError.value = e));
   try {
@@ -165,6 +200,29 @@ async function save(changed: "autoplayNext" | "ownMpv") {
           {{ t.label }}
         </button>
       </div>
+    </section>
+
+    <section class="space-y-21" aria-labelledby="disc-heading">
+      <SectionHeader
+        id="disc-heading"
+        title="App icon"
+        subtitle="Shows the cover of what you watched last while cardamoi is open."
+      />
+      <div v-if="disc" class="flex flex-wrap gap-13" role="radiogroup" aria-labelledby="disc-heading" @keydown="onDiscKey">
+        <button
+          v-for="d in discs"
+          :key="d.id"
+          class="theme-choice"
+          role="radio"
+          :aria-checked="disc === d.id"
+          :tabindex="disc === d.id ? 0 : -1"
+          @click="chooseDisc(d.id)"
+        >
+          <img :src="d.src" alt="" class="aspect-square w-full" />
+          {{ d.label }}
+        </button>
+      </div>
+      <ErrorNote v-if="discError" :error="discError" />
     </section>
 
     <section class="space-y-21" aria-labelledby="folder-heading">

@@ -1,4 +1,5 @@
 mod db;
+mod disc_icon;
 mod libmpv;
 mod local;
 mod player;
@@ -1094,11 +1095,16 @@ async fn play(
     from_start: Option<bool>,
 ) -> Result<(), PlayError> {
     let (item, files, video) = resolve(&state, id, file_index).map_err(|_| PlayError::FileMissing)?;
+    let poster = item.poster.clone();
     let show_hint = player::take_hint(&state.db.lock().unwrap())?;
     let launch = prepare_launch(&state, item, &files, video, from_start.unwrap_or(false), show_hint).await?;
     let own = db::get_setting(&state.db.lock().unwrap(), "player")?.as_deref() == Some("own");
     let mode = player::mode_for(&app, own)?;
-    state.player.start(&app, launch, mode).await
+    state.player.start(&app, launch, mode).await?;
+    if poster.is_some() {
+        tauri::async_runtime::spawn(disc_icon::refresh(app, poster));
+    }
+    Ok(())
 }
 
 async fn prepare_launch(
@@ -1178,6 +1184,21 @@ async fn next_episode_launch(state: &AppState, item_id: i64, file_index: i64) ->
 
 fn follows(now: (u32, u32), next: (u32, u32)) -> bool {
     next == (now.0, now.1 + 1) || next == (now.0 + 1, 1)
+}
+
+#[tauri::command]
+fn disc_style(state: State<'_, AppState>) -> String {
+    disc_icon::style_setting(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+fn set_disc_style(app: AppHandle, state: State<'_, AppState>, style: String) -> CmdResult<()> {
+    if !disc_icon::is_style(&style) {
+        return Err(format!("unknown disc style: {style}"));
+    }
+    disc_icon::save_style(&state.db.lock().unwrap(), &style).map_err(err)?;
+    tauri::async_runtime::spawn(disc_icon::refresh(app, None));
+    Ok(())
 }
 
 #[tauri::command]
@@ -1729,6 +1750,7 @@ pub fn run() {
                 }
             }
             links::setup(app);
+            tauri::async_runtime::spawn(disc_icon::apply_at_launch(app.handle().clone()));
             tauri::async_runtime::spawn(auto_fetch_subtitles(app.handle().clone()));
             resume_resolving(app.handle());
             tauri::async_runtime::spawn(identify_unmatched(app.handle().clone()));
@@ -1779,6 +1801,8 @@ pub fn run() {
             remove,
             play,
             player_state,
+            disc_style,
+            set_disc_style,
             player_command,
             stop_player,
             mark_watched,
