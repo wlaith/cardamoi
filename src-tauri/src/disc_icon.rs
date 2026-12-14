@@ -125,6 +125,28 @@ fn apply(app: &AppHandle, png: Vec<u8>) {
     }
 }
 
+const MAX_COVER_BYTES: usize = 5 * 1024 * 1024;
+
+fn trusted_cover_url(url: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(url) else { return false };
+    let host = url.host_str().unwrap_or_default();
+    url.scheme() == "https" && (host == "image.tmdb.org" || host == "archive.org" || host.ends_with(".archive.org"))
+}
+
+/// Downloads a cover from a trusted image host, capped in size, and only if it is a JPEG or PNG.
+async fn fetch_cover(http: &reqwest::Client, url: &str) -> anyhow::Result<Vec<u8>> {
+    anyhow::ensure!(trusted_cover_url(url), "untrusted cover host");
+    let mut res = http.get(url).send().await?.error_for_status()?;
+    anyhow::ensure!(res.content_length().is_none_or(|n| n <= MAX_COVER_BYTES as u64), "cover too large");
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await? {
+        bytes.extend_from_slice(&chunk);
+        anyhow::ensure!(bytes.len() <= MAX_COVER_BYTES, "cover too large");
+    }
+    anyhow::ensure!(bytes.starts_with(&[0xFF, 0xD8]) || bytes.starts_with(b"\x89PNG"), "cover is not a JPEG or PNG");
+    Ok(bytes)
+}
+
 async fn icon_png(app: &AppHandle, style: &'static Style, poster: Option<String>) -> anyhow::Result<Vec<u8>> {
     let dir = app.path().app_cache_dir()?;
     let file = cache_file(&dir, style, poster.as_deref());
@@ -134,7 +156,7 @@ async fn icon_png(app: &AppHandle, style: &'static Style, poster: Option<String>
     let cover = match &poster {
         Some(url) => {
             let http = app.state::<AppState>().http.clone();
-            async { anyhow::Ok(http.get(url).send().await?.error_for_status()?.bytes().await?) }.await.ok()
+            fetch_cover(&http, url).await.ok()
         }
         None => None,
     };
