@@ -304,6 +304,8 @@ export const api = {
     changes<void>("mark_watched", { id, fileIndex, watched }),
   markSeasonWatched: (tmdbId: number, season: number, watched: boolean) =>
     changes<void>("mark_season_watched", { tmdbId, season, watched }),
+  discStyle: () => invoke<string>("disc_style"),
+  setDiscStyle: (style: string) => invoke<void>("set_disc_style", { style }),
   playbackSettings: () => invoke<PlaybackSettings>("playback_settings"),
   savePlaybackSettings: (settings: PlaybackSettings) => invoke<void>("save_playback_settings", { settings }),
   subtitleSettings: () => invoke<SubtitleSettings>("subtitle_settings"),
