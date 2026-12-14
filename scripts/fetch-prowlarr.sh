@@ -16,7 +16,8 @@ mkdir -p "$DEST"
 if [ "$EXT" = zip ]; then
   TMP=$(mktemp -d)
   curl -fL "$URL" -o "$TMP/prowlarr.zip"
-  unzip -q "$TMP/prowlarr.zip" -d "$TMP"
+  # Windows runners have 7z but no unzip.
+  if command -v unzip >/dev/null; then unzip -q "$TMP/prowlarr.zip" -d "$TMP"; else 7z x -y -o"$TMP" "$TMP/prowlarr.zip" >/dev/null; fi
   cp -R "$TMP/Prowlarr/." "$DEST"
   rm -rf "$TMP"
 else
